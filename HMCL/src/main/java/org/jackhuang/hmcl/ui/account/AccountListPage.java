@@ -35,23 +35,22 @@ import static org.jackhuang.hmcl.util.javafx.ExtendedProperties.createSelectedIt
 
 /// Displays account creation methods and the configured account list.
 public final class AccountListPage extends DecoratorAnimatedPage implements DecoratorPage {
-    /// Whether offline and third-party account creation is restricted.
-    static final BooleanProperty RESTRICTED = new SimpleBooleanProperty(true);
+    /// Whether third-party account creation is restricted.
+    static final BooleanProperty THIRD_PARTY_RESTRICTED = new SimpleBooleanProperty(true);
 
     static {
         String property = System.getProperty("hmcl.offline.auth.restricted", "auto");
 
-        if ("false".equals(property)
-                || "auto".equals(property) && "CN".equals(RegionUtils.MACHINE_REGION)
+        if (!AccountCreationMethods.restrictsThirdParty(property, RegionUtils.MACHINE_REGION)
                 || SettingsManager.userSettings().enableOfflineAccountProperty().get())
-            RESTRICTED.set(false);
+            THIRD_PARTY_RESTRICTED.set(false);
         else
             userSettings().enableOfflineAccountProperty().addListener(new ChangeListener<Boolean>() {
                 @Override
                 public void changed(ObservableValue<? extends Boolean> o, Boolean oldValue, Boolean newValue) {
                     if (newValue) {
                         userSettings().enableOfflineAccountProperty().removeListener(this);
-                        RESTRICTED.set(false);
+                        THIRD_PARTY_RESTRICTED.set(false);
                     }
                 }
             });
@@ -87,33 +86,27 @@ public final class AccountListPage extends DecoratorAnimatedPage implements Deco
             }
         });
 
+        AdvancedListItem offlineItem = new AdvancedListItem();
+        offlineItem.getStyleClass().add("navigation-drawer-item");
+        offlineItem.setTitle(i18n("account.methods.offline"));
+        offlineItem.setLeftIcon(SVG.PERSON);
+        offlineItem.setOnAction(e -> {
+            if (SettingsManager.isUserGameAccountsReadOnly()) {
+                confirmOverwriteUserAccounts(() -> Controllers.dialog(new CreateAccountPane(Accounts.FACTORY_OFFLINE)));
+            } else {
+                Controllers.dialog(new CreateAccountPane(Accounts.FACTORY_OFFLINE));
+            }
+        });
+
         InvalidationListener buildSidebarListener = observable -> {
-            boolean restricted = RESTRICTED.get();
+            boolean restricted = THIRD_PARTY_RESTRICTED.get();
 
             getSidebar().clear();
 
             getSidebar()
                     .startCategory(i18n("account.create").toUpperCase(Locale.ROOT))
-                    .add(microsoftItem);
-
-            AdvancedListItem offlineItem = new AdvancedListItem();
-            offlineItem.getStyleClass().add("navigation-drawer-item");
-            offlineItem.setTitle(i18n("account.methods.offline"));
-            offlineItem.setLeftIcon(SVG.PERSON);
-            if (restricted) {
-                offlineItem.setActionDisabled(true);
-                FXUtils.installFastTooltip(offlineItem, i18n("account.login.restricted"));
-            } else {
-                offlineItem.setOnAction(e -> {
-                    if (SettingsManager.isUserGameAccountsReadOnly()) {
-                        confirmOverwriteUserAccounts(() -> Controllers.dialog(new CreateAccountPane(Accounts.FACTORY_OFFLINE)));
-                    } else {
-                        Controllers.dialog(new CreateAccountPane(Accounts.FACTORY_OFFLINE));
-                    }
-                });
-            }
-
-            getSidebar().add(offlineItem);
+                    .add(microsoftItem)
+                    .add(offlineItem);
 
             for (AuthlibInjectorServer server : authServers) {
                 AdvancedListItem item = new AdvancedListItem();
@@ -155,7 +148,7 @@ public final class AccountListPage extends DecoratorAnimatedPage implements Deco
 
         WeakInvalidationListener weakBuildSidebarListener = holder.weak(buildSidebarListener);
         authServers.addListener(weakBuildSidebarListener);
-        RESTRICTED.addListener(weakBuildSidebarListener);
+        THIRD_PARTY_RESTRICTED.addListener(weakBuildSidebarListener);
 
         AdvancedListItem addAuthServerItem = new AdvancedListItem();
         addAuthServerItem.getStyleClass().add("navigation-drawer-item");

@@ -60,7 +60,6 @@ import static org.jackhuang.hmcl.util.i18n.I18n.i18n;
 public class CreateAccountPane extends JFXDialogLayout implements DialogAware {
     private static final Pattern USERNAME_CHECKER_PATTERN = Pattern.compile("^[A-Za-z0-9_]+$");
 
-    private boolean showMethodSwitcher;
     private AccountFactory<?> factory;
 
     private final Label lblErrorMessage;
@@ -79,22 +78,14 @@ public class CreateAccountPane extends JFXDialogLayout implements DialogAware {
         this((AccountFactory<?>) null);
     }
 
-    public CreateAccountPane(AccountFactory<?> factory) {
+    /// Creates a fixed-method dialog, or a method chooser when no factory is specified.
+    public CreateAccountPane(@Nullable AccountFactory<?> factory) {
+        boolean showMethodSwitcher = factory == null;
+        List<AccountFactory<?>> methods = factory == null
+                ? AccountCreationMethods.available(AccountListPage.THIRD_PARTY_RESTRICTED.get())
+                : List.of(factory);
         if (factory == null) {
-            if (AccountListPage.RESTRICTED.get()) {
-                showMethodSwitcher = false;
-                factory = Accounts.FACTORY_MICROSOFT;
-            } else {
-                showMethodSwitcher = true;
-                String preferred = settings().preferredLoginTypeProperty().get();
-                try {
-                    factory = Accounts.getAccountFactory(preferred);
-                } catch (IllegalArgumentException e) {
-                    factory = Accounts.FACTORY_OFFLINE;
-                }
-            }
-        } else {
-            showMethodSwitcher = false;
+            factory = AccountCreationMethods.preferred(methods, settings().preferredLoginTypeProperty().get());
         }
         this.factory = factory;
 
@@ -133,12 +124,12 @@ public class CreateAccountPane extends JFXDialogLayout implements DialogAware {
         }
 
         if (showMethodSwitcher) {
-            TabItem<?>[] tabs = new TabItem<?>[Accounts.FACTORIES.size()];
+            TabItem<?>[] tabs = new TabItem<?>[methods.size()];
             var tabToFactory = new IdentityHashMap<TabItem<?>, AccountFactory<?>>();
 
             @Nullable TabItem<?> selected = null;
             for (int i = 0; i < tabs.length; i++) {
-                AccountFactory<?> f = Accounts.FACTORIES.get(i);
+                AccountFactory<?> f = methods.get(i);
                 TabItem<Node> tab = new TabItem<>();
                 tabs[i] = tab;
 
