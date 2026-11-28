@@ -80,3 +80,6 @@ language-subtag-registry
 
 # Kotlin
 .kotlin
+.worktrees
+.alpha-bro
+.raft
