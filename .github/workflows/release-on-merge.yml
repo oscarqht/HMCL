@@ -1,16 +1,42 @@
 name: Release merged launcher
 
 on:
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
 
 permissions:
   contents: read
 
 jobs:
+  detect-merge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      merged: ${{ steps.detect.outputs.merged }}
+    steps:
+      - id: detect
+        name: Identify a merge at the tip of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA"
+          parents=$(gh api "$commit" --jq '.parents | length')
+          if (( parents > 1 )); then
+            # Includes local git merges pushed without a GitHub pull request.
+            echo 'merged=true' >> "$GITHUB_OUTPUT"
+          else
+            # Squash and rebase merges have only one parent.
+            merged=$(gh api --paginate "$commit/pulls" | jq -s --arg sha "$GITHUB_SHA" \
+              'any(.[][]; .base.ref == "main" and .merged_at != null and .merge_commit_sha == $sha)')
+            echo "merged=$merged" >> "$GITHUB_OUTPUT"
+          fi
+        shell: bash
+
   build:
-    if: github.event.pull_request.merged == true
+    needs: detect-merge
+    if: needs.detect-merge.outputs.merged == 'true'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -18,10 +44,9 @@ jobs:
       # Unique across concurrent runs and unchanged on a retry. No version commit on main.
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
-      # Never build the PR head with pull_request_target. Build only the accepted commit.
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - id: version
         name: Determine release version
@@ -73,7 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          MERGE_SHA: ${{ github.sha }}
           TAG: v${{ needs.build.outputs.version }}
         run: |
           # Refuse to attach this build to someone else's pre-existing tag.
