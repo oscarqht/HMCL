@@ -105,11 +105,11 @@ public final class UserSettings extends ObservableSetting implements JsonSchemaS
         return logRetention;
     }
 
-    /// Whether offline accounts are enabled for this user.
+    /// Whether Microsoft sign-in has unlocked third-party accounts for this user.
     @SerializedName("enableOfflineAccount")
     private final BooleanProperty enableOfflineAccount = new SimpleBooleanProperty(false);
 
-    /// Returns the offline account enablement property.
+    /// Returns the legacy-named third-party account unlock property.
     public BooleanProperty enableOfflineAccountProperty() {
         return enableOfflineAccount;
     }
