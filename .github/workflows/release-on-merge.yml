@@ -88,6 +88,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/download-artifact@v8
@@ -99,8 +100,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
-          TAG: v${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
+          # Use the original run creation time, which does not change on retries.
+          TAG=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
+            --jq '.created_at | fromdateiso8601 | strftime("fork-release-%Y%m%d-%H%M%S")')
+
           # Refuse to attach this build to someone else's pre-existing tag.
           if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>ref-error; then
             actual=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
@@ -113,4 +118,4 @@ jobs:
             cat ref-error >&2
             exit 1
           fi
-          gh release create "$TAG" dist/* --target "$MERGE_SHA" --title "HMCL ${TAG#v}" --generate-notes
+          gh release create "$TAG" dist/* --target "$MERGE_SHA" --title "HMCL $VERSION" --generate-notes
